@@ -3469,22 +3469,48 @@ static int samsung_q6audio_adaptation_probe(struct platform_device *pdev)
 	mutex_init(&asm_lock);
 
 	ret = of_property_read_u32(pdev->dev.of_node,
+			"adaptation,voice-tracking-tx-port-id",
+			&afe_port.voice_tracking_id);
+	if (ret)
+		pr_debug("%s : Unable to find voice-tracking-tx-port\n", __func__);
+
+	ret = of_property_read_u32(pdev->dev.of_node,
+			"adaptation,amp-rx-port-id",
+			&afe_port.amp_rx_id);
+	if (ret)
+		pr_debug("%s : Unable to find amp-rx-port\n", __func__);
+
+	ret = of_property_read_u32(pdev->dev.of_node,
+			"adaptation,amp-tx-port-id",
+			&afe_port.amp_tx_id);
+	if (ret)
+		pr_debug("%s : Unable to find amp-tx-port\n", __func__);
+
+	ret = of_property_read_u32(pdev->dev.of_node,
 			"adaptation,device-tx-port-id",
 			&afe_port.device_tx_port);
-	if (ret)
-		pr_err("%s : Unable to read Tx BE\n", __func__);
+	if (ret) {
+		if (afe_port.voice_tracking_id)
+			afe_port.device_tx_port = afe_port.voice_tracking_id;
+		else
+			pr_err("%s : Unable to read Tx BE\n", __func__);
+	}
 
 	ret = of_property_read_u32(pdev->dev.of_node,
 			"adaptation,spk-rx-port-id",
 			&afe_port.spk_rx_port);
-	if (ret)
-		pr_debug("%s : Unable to find amp-rx-port\n", __func__);
+	if (ret) {
+		if (afe_port.amp_rx_id)
+			afe_port.spk_rx_port = afe_port.amp_rx_id;
+		else
+			pr_debug("%s : Unable to find spk-rx-port\n", __func__);
+	}
 
 	ret = of_property_read_u32(pdev->dev.of_node,
 			"adaptation,usb-rx-port-id",
 			&afe_port.usb_rx_port);
 	if (ret)
-		pr_debug("%s : Unable to find usb-rx-port\n", __func__);	
+		pr_debug("%s : Unable to find usb-rx-port\n", __func__);
 
 	ret = of_property_read_u32(pdev->dev.of_node,
 			"adaptation,bt-rx-port-id",
@@ -3497,6 +3523,11 @@ static int samsung_q6audio_adaptation_probe(struct platform_device *pdev)
 			&afe_port.headset_rx_port);
 	if (ret)
 		pr_debug("%s : Unable to find headset-rx-port\n", __func__);
+
+#if defined(CONFIG_SND_SOC_MAXIM_DSM)
+	afe_port.tx_topology = AFE_TOPOLOGY_ID_DSM_TX;
+	afe_port.rx_topology = AFE_TOPOLOGY_ID_DSM_RX;
+#endif
 
 	return snd_soc_register_component(&pdev->dev,
 		&q6audio_adaptation, NULL, 0);
