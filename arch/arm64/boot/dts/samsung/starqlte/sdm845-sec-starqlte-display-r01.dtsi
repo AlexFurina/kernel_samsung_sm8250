@@ -320,11 +320,3 @@
 
 	qcom,dsi-default-panel = <&ss_dsi_panel_S6E3HA6_AMB577MQ01_WQHD>;
 };
-
-&sde_dp {
-	status = "disabled";
-};
-
-&mdss_dp_pll {
-        status = "disabled";
-};
