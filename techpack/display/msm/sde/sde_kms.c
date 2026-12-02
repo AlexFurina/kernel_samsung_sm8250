@@ -136,7 +136,11 @@ struct reg_log_value {
 };
 
 static bool g_init_done = false;
+#if defined(CONFIG_ARCH_SDM845)
+static bool g_cont_splash = false;
+#else
 static bool g_cont_splash = true;
+#endif
 
 static void _reg_log_init(void)
 {
@@ -158,6 +162,9 @@ static void _reg_log_init(void)
 
 	sde_dbg_init(NULL);
 
+	if (!g_cont_splash)
+		return;
+
 	for (index = 0; index < MAX_REG_COUNT; index++) {
 		reg_info[index].reg_off = addr[index];
 		reg_info[index].reg_mem = ioremap(reg_info[index].reg_off, 4);
@@ -169,13 +176,13 @@ void reg_log_dump(const char *func_name, int line_num)
 	struct reg_log_value value[5] = {{0}};
 	int i;
 
-	if (!g_cont_splash)
-		return;
-
 	if (!g_init_done) {
 		_reg_log_init();
 		g_init_done = true;
 	}
+
+	if (!g_cont_splash)
+		return;
 
 
 	for (i = 0 ; i < MAX_REG_COUNT; i++) {

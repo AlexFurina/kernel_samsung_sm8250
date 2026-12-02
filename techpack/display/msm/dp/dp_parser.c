@@ -520,6 +520,7 @@ static void dp_parser_put_vreg_data(struct device *dev,
 
 #ifdef CONFIG_SEC_DISPLAYPORT
 struct regulator *aux_pullup_vreg;
+struct regulator *usb1_ss_core_vreg;
 
 static struct regulator *secdp_get_aux_pullup_vreg(struct device *dev)
 {
@@ -532,6 +533,20 @@ static struct regulator *secdp_get_aux_pullup_vreg(struct device *dev)
 	}
 
 	DP_INFO("get aux-pullup vdd success\n");
+	return vreg;
+}
+
+static struct regulator *secdp_get_usb1_ss_core_vreg(struct device *dev)
+{
+	struct regulator *vreg = NULL;
+
+	vreg = devm_regulator_get(dev, "vdda-usb1-ss-core");
+	if (IS_ERR(vreg)) {
+		DP_ERR("unable to get usb1-ss-core vdd supply\n");
+		return NULL;
+	}
+
+	DP_INFO("get usb1-ss-core vdd success\n");
 	return vreg;
 }
 #endif
@@ -557,6 +572,7 @@ static int dp_parser_regulator(struct dp_parser *parser)
 
 #ifdef CONFIG_SEC_DISPLAYPORT
 	aux_pullup_vreg = secdp_get_aux_pullup_vreg(&pdev->dev);
+	usb1_ss_core_vreg = secdp_get_usb1_ss_core_vreg(&pdev->dev);
 #endif
 
 	return rc;

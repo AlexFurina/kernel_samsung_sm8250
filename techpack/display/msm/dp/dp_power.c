@@ -41,6 +41,7 @@ struct dp_power_private {
 	bool strm1_clks_on;
 #ifdef CONFIG_SEC_DISPLAYPORT
 	bool aux_pullup_on;
+	bool usb1_ss_core_on;
 
 	void (*redrv_onoff)(bool enable, int lane);
 	void (*redrv_aux_ctrl)(int cross);
@@ -110,6 +111,7 @@ static void dp_power_regulator_deinit(struct dp_power_private *power)
 
 #ifdef CONFIG_SEC_DISPLAYPORT
 extern struct regulator *aux_pullup_vreg;
+extern struct regulator *usb1_ss_core_vreg;
 
 /* factory use only
  * ref: qusb_phy_enable_power()
@@ -127,8 +129,8 @@ static int secdp_aux_pullup_vreg_enable(bool on)
 		goto exit;
 	}
 
-#define QUSB2PHY_3P3_VOL_MIN		3072000 /* uV */
-#define QUSB2PHY_3P3_VOL_MAX		3072000 /* uV */
+#define QUSB2PHY_3P3_VOL_MIN		3075000 /* uV */
+#define QUSB2PHY_3P3_VOL_MAX		3200000 /* uV */
 #define QUSB2PHY_3P3_HPM_LOAD		30000	/* uA */
 
 	if (on) {
@@ -184,6 +186,53 @@ put_vdda33_lpm:
 exit:
 	return rc;
 }
+
+static int secdp_usb1_ss_core_vreg_enable(bool on)
+{
+	int rc = 0;
+	struct dp_power_private *power = g_secdp_power;
+	struct regulator *ss_core_vreg = usb1_ss_core_vreg;
+
+	DP_DEBUG("+++, on(%d)\n", on);
+
+	if (!ss_core_vreg) {
+		DP_ERR("ss_core_vreg is null!\n");
+		goto exit;
+	}
+
+	if (on) {
+		if (power->usb1_ss_core_on) {
+			DP_INFO("already on\n");
+			goto exit;
+		}
+
+		rc = regulator_enable(ss_core_vreg);
+		if (rc) {
+			DP_ERR("Unable to enable ss_core_vreg: %d\n", rc);
+			goto exit;
+		}
+
+		DP_INFO("on success\n");
+		power->usb1_ss_core_on = true;
+	} else {
+		if (!power->usb1_ss_core_on) {
+			DP_INFO("already off\n");
+			goto exit;
+		}
+
+		rc = regulator_disable(ss_core_vreg);
+		if (rc) {
+			DP_ERR("Unable to disable ss_core_vreg: %d\n", rc);
+			goto exit;
+		}
+
+		DP_INFO("off success\n");
+		power->usb1_ss_core_on = false;
+	}
+
+exit:
+	return rc;
+}
 #endif
 
 static int dp_power_regulator_ctrl(struct dp_power_private *power, bool enable)
@@ -214,6 +263,7 @@ static int dp_power_regulator_ctrl(struct dp_power_private *power, bool enable)
 
 #ifdef CONFIG_SEC_DISPLAYPORT
 	secdp_aux_pullup_vreg_enable(enable);
+	secdp_usb1_ss_core_vreg_enable(enable);
 #endif
 
 error:
