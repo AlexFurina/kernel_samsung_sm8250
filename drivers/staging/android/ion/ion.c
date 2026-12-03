@@ -34,9 +34,11 @@
 #include <linux/msm_dma_iommu_mapping.h>
 #include <linux/jiffies.h>
 #include <linux/sched/cputime.h>
+#include <asm/cacheflush.h>
 #define CREATE_TRACE_POINTS
 #include <trace/events/ion.h>
 #include <soc/qcom/secure_buffer.h>
+#include <linux/syscalls.h>
 
 #include "ion.h"
 #include "ion_secure_util.h"
@@ -1200,6 +1202,106 @@ int ion_alloc_fd(size_t len, unsigned int heap_id_mask, unsigned int flags)
 
 	return fd;
 }
+
+#ifdef CONFIG_ION_LEGACY
+int ion_legacy_dup_fd(int fd)
+{
+	struct dma_buf *dmabuf;
+	int new_fd;
+
+	dmabuf = dma_buf_get(fd);
+	if (IS_ERR(dmabuf))
+		return PTR_ERR(dmabuf);
+
+	if (dmabuf->ops != &dma_buf_ops) {
+		dma_buf_put(dmabuf);
+		return -EINVAL;
+	}
+
+	new_fd = dma_buf_fd(dmabuf, O_CLOEXEC);
+	if (new_fd < 0)
+		dma_buf_put(dmabuf);
+
+	return new_fd;
+}
+
+int ion_legacy_free_fd(int fd)
+{
+	struct dma_buf *dmabuf;
+	bool is_ion;
+
+	dmabuf = dma_buf_get(fd);
+	if (IS_ERR(dmabuf))
+		return PTR_ERR(dmabuf);
+
+	is_ion = dmabuf->ops == &dma_buf_ops;
+	dma_buf_put(dmabuf);
+	if (!is_ion)
+		return -EINVAL;
+
+	return ksys_close(fd);
+}
+
+int ion_legacy_cache_op(int fd, enum ion_legacy_cache_op op,
+			unsigned int offset, unsigned int length)
+{
+	struct dma_buf *dmabuf;
+	struct ion_buffer *buffer;
+	struct scatterlist *sg;
+	size_t end, pos = 0;
+	int i, ret = 0;
+
+	dmabuf = dma_buf_get(fd);
+	if (IS_ERR(dmabuf))
+		return PTR_ERR(dmabuf);
+
+	if (dmabuf->ops != &dma_buf_ops) {
+		ret = -EINVAL;
+		goto out;
+	}
+
+	buffer = dmabuf->priv;
+	if (!(buffer->flags & ION_FLAG_CACHED) ||
+	    !hlos_accessible_buffer(buffer))
+		goto out;
+
+	if (!length || (size_t)offset + length > buffer->size) {
+		offset = 0;
+		length = buffer->size;
+	}
+	end = (size_t)offset + length;
+
+	mutex_lock(&buffer->lock);
+	for_each_sg(buffer->sg_table->sgl, sg, buffer->sg_table->nents, i) {
+		size_t start = max_t(size_t, offset, pos);
+		size_t stop = min_t(size_t, end, pos + sg->length);
+		void *vaddr;
+
+		if (start < stop) {
+			vaddr = page_address(sg_page(sg)) + sg->offset +
+				(start - pos);
+			switch (op) {
+			case ION_LEGACY_CLEAN:
+				__dma_clean_area(vaddr, stop - start);
+				break;
+			case ION_LEGACY_INV:
+				__dma_inv_area(vaddr, stop - start);
+				break;
+			case ION_LEGACY_CLEAN_INV:
+				__dma_flush_area(vaddr, stop - start);
+				break;
+			}
+		}
+		pos += sg->length;
+		if (pos >= end)
+			break;
+	}
+	mutex_unlock(&buffer->lock);
+out:
+	dma_buf_put(dmabuf);
+	return ret;
+}
+#endif
 
 #define MAX_ION_ACC_PROCESS	16	/* should be smaller than bitmap */
 struct ion_size_account {

@@ -196,9 +196,16 @@ long compat_ion_ioctl(struct file *filp, unsigned int cmd, unsigned long arg)
 	{
 		struct compat_ion_handle_data __user *data32;
 		struct ion_handle_data __user *data;
+		compat_int_t handle;
 		int err;
 
 		data32 = compat_ptr(arg);
+		if (get_user(handle, &data32->handle))
+			return -EINVAL;
+
+		if (!handle)
+			return -EINVAL;
+
 		data = compat_alloc_user_space(sizeof(*data));
 		if (!data)
 			return -EFAULT;

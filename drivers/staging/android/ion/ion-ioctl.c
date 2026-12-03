@@ -66,42 +66,24 @@ static unsigned int ion_ioctl_dir(unsigned int cmd)
 long ion_legacy_cache_ioctl(unsigned int cmd, ion_user_handle_t handle,
 			    int fd, unsigned int offset, unsigned int length)
 {
-	struct dma_buf *dmabuf;
-	enum dma_data_direction direction;
+	enum ion_legacy_cache_op op;
 	int buffer_fd = fd >= 0 ? fd : handle;
-	int ret;
 
 	switch (cmd) {
 	case ION_IOC_CLEAN_CACHES:
-		direction = DMA_TO_DEVICE;
+		op = ION_LEGACY_CLEAN;
 		break;
 	case ION_IOC_INV_CACHES:
-		direction = DMA_FROM_DEVICE;
+		op = ION_LEGACY_INV;
 		break;
 	case ION_IOC_CLEAN_INV_CACHES:
-		direction = DMA_BIDIRECTIONAL;
+		op = ION_LEGACY_CLEAN_INV;
 		break;
 	default:
 		return -ENOTTY;
 	}
 
-	dmabuf = dma_buf_get(buffer_fd);
-	if (IS_ERR(dmabuf))
-		return PTR_ERR(dmabuf);
-
-	if (offset > dmabuf->size || length > dmabuf->size - offset) {
-		ret = -EINVAL;
-		goto out;
-	}
-
-	ret = dma_buf_begin_cpu_access_partial(dmabuf, direction, offset,
-					       length);
-	if (!ret)
-		ret = dma_buf_end_cpu_access_partial(dmabuf, direction, offset,
-						     length);
-out:
-	dma_buf_put(dmabuf);
-	return ret;
+	return ion_legacy_cache_op(buffer_fd, op, offset, length);
 }
 
 static long ion_legacy_custom_ioctl(const struct ion_custom_data *custom)
@@ -235,15 +217,29 @@ long ion_ioctl(struct file *filp, unsigned int cmd, unsigned long arg)
 		 */
 		if (!data.handle.handle)
 			ret = -ENOTTY;
+		else
+			ret = ion_legacy_free_fd(data.handle.handle);
 
 		break;
 	case ION_IOC_SHARE:
 	case ION_IOC_MAP:
-		data.fd.fd = data.fd.handle;
+	{
+		int fd = ion_legacy_dup_fd(data.fd.handle);
+
+		if (fd < 0)
+			return fd;
+		data.fd.fd = fd;
 		break;
+	}
 	case ION_IOC_IMPORT:
-		data.fd.handle = data.fd.fd;
+	{
+		int fd = ion_legacy_dup_fd(data.fd.fd);
+
+		if (fd < 0)
+			return fd;
+		data.fd.handle = fd;
 		break;
+	}
 #endif
 	default:
 		return -ENOTTY;
