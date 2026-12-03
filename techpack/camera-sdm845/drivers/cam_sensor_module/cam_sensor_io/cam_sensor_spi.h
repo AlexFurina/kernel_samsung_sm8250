@@ -64,8 +64,12 @@ struct cam_sensor_spi_client {
 	struct cam_camera_spi_inst_tbl cmd_tbl;
 	uint8_t device_id0;
 	uint8_t device_id1;
+	uint8_t device_id2;
+	uint8_t device_id3;
 	uint8_t mfr_id0;
 	uint8_t mfr_id1;
+	uint8_t mfr_id2;
+	uint8_t mfr_id3;
 	uint8_t retry_delay;
 	uint8_t retries;
 	uint8_t busy_mask;
