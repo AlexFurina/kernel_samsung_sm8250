@@ -105,6 +105,16 @@ int32_t camera_io_dev_write(struct camera_io_master *io_master_info,
 	}
 
 	if (io_master_info->master_type == CCI_MASTER) {
+#if defined(CAMERA_FRS_DRAM_TEST_DBG_LOG)
+		if ((io_master_info->cci_client->sid == 0x1A) /* IMX345 sensor */
+			&& (write_setting->size == 85)) {
+			CAM_DBG_FRS(CAM_SENSOR,
+				"[FRS_DBG] Write DRAM test pattern. addr: 0x%x, data: 0x%x, total size: %d",
+				write_setting->reg_setting->reg_addr,
+				write_setting->reg_setting->reg_data,
+				write_setting->size);
+		}
+#endif
 		return cam_cci_i2c_write_table(io_master_info,
 			write_setting);
 	} else if (io_master_info->master_type == I2C_MASTER) {
@@ -192,4 +202,49 @@ int32_t camera_io_release(struct camera_io_master *io_master_info)
 			io_master_info->master_type);
 		return -EINVAL;
 	}
+}
+
+int32_t camera_io_dev_erase(struct camera_io_master *io_master_info,
+	uint32_t addr, uint32_t size)
+{
+	if (!io_master_info) {
+		CAM_ERR(CAM_SENSOR, "Invalid Args");
+		return -EINVAL;
+	}
+
+	if (size == 0)
+		return 0;
+
+	if (io_master_info->master_type == SPI_MASTER) {
+		CAM_ERR(CAM_SENSOR, "VR:: Calling SPI Erase");
+		return cam_spi_erase(io_master_info, addr,
+			CAMERA_SENSOR_I2C_TYPE_3B, size);
+	} else if (io_master_info->master_type == I2C_MASTER ||
+		io_master_info->master_type == CCI_MASTER) {
+		CAM_ERR(CAM_SENSOR, "Erase not supported on master :%d",
+			io_master_info->master_type);
+		return -EINVAL;
+	} else {
+		CAM_ERR(CAM_SENSOR, "Invalid Comm. Master:%d",
+			io_master_info->master_type);
+		return -EINVAL;
+	}
+}
+
+int32_t camera_io_dev_write_seq(struct camera_io_master *io_master_info,
+	uint32_t addr, uint8_t *data,
+	enum camera_sensor_i2c_type addr_type, int32_t num_bytes)
+{
+	if (io_master_info->master_type == I2C_MASTER) {
+		return cam_qup_i2c_write_seq_ss(io_master_info,
+			addr, data, addr_type, num_bytes);
+	} else if (io_master_info->master_type == SPI_MASTER) {
+		return cam_spi_write_seq(io_master_info,
+			addr, data, addr_type, num_bytes);
+	} else {
+		CAM_ERR(CAM_SENSOR, "Invalid Comm. Master:%d",
+			io_master_info->master_type);
+		return -EINVAL;
+	}
+	return 0;
 }

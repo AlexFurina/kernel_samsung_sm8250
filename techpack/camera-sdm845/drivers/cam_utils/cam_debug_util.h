@@ -47,6 +47,15 @@
 /* CAM_PERF: Used for performance (clock, BW etc) logs */
 #define CAM_PERF       (1 << 25)
 
+#define CAM_APERTURE   (1 << 26)
+#if defined(CONFIG_USE_CAMERA_HW_BIG_DATA)
+#define CAM_HWB        (1 << 27)
+#endif
+
+#if defined(CONFIG_CAMERA_FRS_DRAM_TEST)
+#define CAMERA_FRS_DRAM_TEST_DBG_LOG	1 // To debug frame drop issue
+#endif
+
 #define STR_BUFFER_MAX_LENGTH  1024
 
 /*
@@ -64,6 +73,11 @@
  */
 void cam_debug_log(unsigned int module_id, const char *func, const int line,
 	const char *fmt, ...);
+
+#if defined(CONFIG_CAMERA_FRS_DRAM_TEST)
+void cam_debug_log_frs(unsigned int module_id, const char *func, const int line,
+	const char *fmt, ...);
+#endif
 
 /*
  * cam_get_module_name()
@@ -130,6 +144,11 @@ const char *cam_get_module_name(unsigned int module_id);
  */
 #define CAM_DBG(__module, fmt, args...)                            \
 	cam_debug_log(__module, __func__, __LINE__, fmt, ##args)
+
+#if defined(CONFIG_CAMERA_FRS_DRAM_TEST)
+#define CAM_DBG_FRS(__module, fmt, args...)                        \
+	cam_debug_log_frs(__module, __func__, __LINE__, fmt, ##args)
+#endif
 
 /*
  * CAM_ERR_RATE_LIMIT

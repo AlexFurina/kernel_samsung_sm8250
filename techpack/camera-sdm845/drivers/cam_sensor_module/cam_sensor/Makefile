@@ -9,5 +9,6 @@ ccflags-y += -I$(srctree)/techpack/camera-sdm845/drivers/cam_sensor_module/cam_s
 ccflags-y += -I$(srctree)/techpack/camera-sdm845/drivers/cam_sensor_module/cam_sensor_utils
 ccflags-y += -I$(srctree)/techpack/camera-sdm845/drivers/cam_smmu/
 ccflags-y += -I$(srctree)/techpack/camera-sdm845/drivers/cam_utils
+ccflags-y += -I$(srctree)/techpack/camera-sdm845/drivers/cam_sensor_module/cam_sensor/imx320
 
-obj-$(CONFIG_SPECTRA_CAMERA) += cam_sensor_dev.o cam_sensor_core.o cam_sensor_soc.o
+obj-$(CONFIG_SPECTRA_CAMERA) += cam_sensor_dev.o cam_sensor_core.o cam_sensor_soc.o cam_sensor_mipi.o

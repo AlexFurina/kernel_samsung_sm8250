@@ -99,6 +99,9 @@ int32_t camera_io_dev_write_continuous(struct camera_io_master *io_master_info,
 	struct cam_sensor_i2c_reg_setting *write_setting,
 	uint8_t cam_sensor_i2c_write_flag);
 
+int32_t camera_io_dev_erase(struct camera_io_master *io_master_info,
+	uint32_t addr, uint32_t size);
+
 /**
  * @io_master_info: I2C/SPI master information
  * @addr: I2C address
@@ -118,4 +121,9 @@ int32_t camera_io_dev_poll(struct camera_io_master *io_master_info,
 
 #include "cam_sensor_i2c.h"
 #include "cam_sensor_spi.h"
+
+int32_t camera_io_dev_write_seq(struct camera_io_master *io_master_info,
+	uint32_t addr, uint8_t *data,
+	enum camera_sensor_i2c_type addr_type,
+	int32_t num_bytes);
 #endif /* _CAM_SENSOR_IO_H_ */

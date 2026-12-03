@@ -28,6 +28,23 @@
 
 #define INVALID_VREG 100
 
+#if defined(CONFIG_SEC_FACTORY)
+#define CONFIG_CAMERA_FAC_LN_TEST 1 // Factory Low Noise Test
+#endif
+
+#define CONFIG_SENSOR_RETENTION 1
+#if defined(CONFIG_SENSOR_RETENTION)
+#define SENSOR_RETENTION_READ_RETRY_CNT 10
+#define RETENTION_SENSOR_ID 0x0345
+#define RETENTION_SETTING_START_ADDR 0x5000 // initSettings
+
+enum sensor_retention_mode {
+	RETENTION_INIT = 0,
+	RETENTION_READY_TO_ON,
+	RETENTION_ON,
+};
+#endif
+
 int cam_get_dt_power_setting_data(struct device_node *of_node,
 	struct cam_hw_soc_info *soc_info,
 	struct cam_sensor_power_ctrl_t *power_info);
@@ -54,6 +71,10 @@ int cam_sensor_core_power_up(struct cam_sensor_power_ctrl_t *ctrl,
 
 int cam_sensor_util_power_down(struct cam_sensor_power_ctrl_t *ctrl,
 		struct cam_hw_soc_info *soc_info);
+
+int msm_camera_power_down(struct cam_sensor_power_ctrl_t *ctrl,
+	struct cam_hw_soc_info *soc_info,
+	int retention);
 
 int msm_camera_fill_vreg_params(struct cam_hw_soc_info *soc_info,
 	struct cam_sensor_power_setting *power_setting,

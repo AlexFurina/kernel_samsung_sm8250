@@ -9,6 +9,9 @@ ccflags-y += -I$(srctree)/techpack/camera-sdm845/drivers/cam_isp/isp_hw_mgr/hw_u
 ccflags-y += -I$(srctree)/techpack/camera-sdm845/drivers/cam_isp/isp_hw_mgr/isp_hw/include
 ccflags-y += -I$(srctree)/techpack/camera-sdm845/drivers/cam_smmu/
 ccflags-y += -I$(srctree)/techpack/camera-sdm845/drivers/cam_req_mgr/
+ifdef CONFIG_USE_CAMERA_HW_BIG_DATA
+ccflags-y += -I$(srctree)/techpack/camera-sdm845/drivers/cam_sensor_module/cam_sensor_utils
+endif
 
 obj-$(CONFIG_SPECTRA_CAMERA) += cam_ife_csid_dev.o cam_ife_csid_soc.o cam_ife_csid_core.o
 obj-$(CONFIG_SPECTRA_CAMERA) += cam_ife_csid170.o cam_ife_csid_lite170.o
