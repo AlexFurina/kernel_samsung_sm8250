@@ -29,6 +29,14 @@
 
 static const char isp_dev_name[] = "cam-isp";
 
+#if defined(CONFIG_CAMERA_FRS_DRAM_TEST)
+extern uint8_t rear_frs_test_mode;
+extern uint8_t frs_output_done_flag;
+int64_t frs_expected_frame_id;
+uint8_t frs_frame_cnt;
+uint8_t frs_first_gap;
+#endif
+
 static int cam_isp_context_dump_active_request(void *data, unsigned long iova,
 	uint32_t buf_info);
 
@@ -478,6 +486,33 @@ static int __cam_isp_ctx_handle_buf_done_in_activated_state(
 		CAM_DBG(CAM_REQ,
 			"Move active request %lld to free list(cnt = %d) [all fences done]",
 			 req->request_id, ctx_isp->active_req_cnt);
+#if defined(CONFIG_CAMERA_FRS_DRAM_TEST)
+		if (rear_frs_test_mode == 1) {
+			if (req->request_id == 1) {
+				frs_expected_frame_id = 0;
+				frs_frame_cnt = 0;
+				frs_first_gap = 0;
+			} else if (req->request_id == 4) {
+				frs_first_gap = ctx_isp->frame_id - req->request_id;
+				frs_frame_cnt = 1;
+			} else if (req->request_id > 4) {
+				frs_expected_frame_id = req->request_id + frs_first_gap;
+				frs_frame_cnt++;
+
+				if (ctx_isp->frame_id > frs_expected_frame_id) {
+					CAM_ERR(CAM_ISP,
+						"[FRS_DBG] Frame drop. req %lld (current frame_id = %lld, expected id = %lld)",
+						 req->request_id, ctx_isp->frame_id, frs_expected_frame_id);
+					frs_frame_cnt += ctx_isp->frame_id - frs_expected_frame_id;
+					frs_first_gap += ctx_isp->frame_id - frs_expected_frame_id;
+				}
+			}
+
+			CAM_INFO(CAM_ISP,
+				"[FRS_DBG] Buf done. req %lld, frame_id = %lld, sensor output(%d/8)",
+				 req->request_id, ctx_isp->frame_id, frs_frame_cnt);
+		}
+#endif
 	}
 
 end:

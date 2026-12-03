@@ -15,6 +15,10 @@
 
 #include "cam_debug_util.h"
 
+#if defined(CONFIG_CAMERA_FRS_DRAM_TEST)
+extern uint8_t rear_frs_test_mode;
+#endif
+
 static uint debug_mdl;
 module_param(debug_mdl, uint, 0644);
 
@@ -98,6 +102,14 @@ const char *cam_get_module_name(unsigned int module_id)
 	case CAM_REQ:
 		name = "CAM-REQ";
 		break;
+	case CAM_APERTURE:
+		name = "CAM-APERTURE";
+		break;
+#if defined(CONFIG_USE_CAMERA_HW_BIG_DATA)
+	case CAM_HWB:
+		name = "CAM-HWB";
+		break;
+#endif
 	default:
 		name = "CAM";
 		break;
@@ -122,3 +134,21 @@ void cam_debug_log(unsigned int module_id, const char *func, const int line,
 		va_end(args);
 	}
 }
+
+#if defined(CONFIG_CAMERA_FRS_DRAM_TEST)
+void cam_debug_log_frs(unsigned int module_id, const char *func, const int line,
+	const char *fmt, ...)
+{
+	char str_buffer[STR_BUFFER_MAX_LENGTH];
+	va_list args;
+
+	if (rear_frs_test_mode == 1) {
+		va_start(args, fmt);
+		vsnprintf(str_buffer, STR_BUFFER_MAX_LENGTH, fmt, args);
+		pr_info("CAM_DBG_FRS: %s: %s: %d: %s\n",
+			cam_get_module_name(module_id),
+			func, line, str_buffer);
+		va_end(args);
+	}
+}
+#endif

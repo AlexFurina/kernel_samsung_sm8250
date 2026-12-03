@@ -11,6 +11,7 @@
  */
 
 #include <linux/kernel.h>
+#include <linux/mm.h>
 #include "cam_sensor_util.h"
 #include <cam_mem_mgr.h>
 #include "cam_res_mgr_api.h"
@@ -20,6 +21,10 @@
 
 #define VALIDATE_VOLTAGE(min, max, config_val) ((config_val) && \
 	(config_val >= min) && (config_val <= max))
+
+#if defined(CONFIG_SENSOR_RETENTION)
+extern uint8_t sensor_retention_mode;
+#endif
 
 static struct i2c_settings_list*
 	cam_sensor_get_i2c_ptr(struct i2c_settings_array *i2c_reg_settings,
@@ -37,7 +42,7 @@ static struct i2c_settings_list*
 		return NULL;
 
 	tmp->i2c_settings.reg_setting = (struct cam_sensor_i2c_reg_array *)
-		kzalloc(sizeof(struct cam_sensor_i2c_reg_array) *
+		kvzalloc(sizeof(struct cam_sensor_i2c_reg_array) *
 		size, GFP_KERNEL);
 	if (tmp->i2c_settings.reg_setting == NULL) {
 		list_del(&(tmp->list));
@@ -61,7 +66,7 @@ int32_t delete_request(struct i2c_settings_array *i2c_array)
 
 	list_for_each_entry_safe(i2c_list, i2c_next,
 		&(i2c_array->list_head), list) {
-		kfree(i2c_list->i2c_settings.reg_setting);
+		kvfree(i2c_list->i2c_settings.reg_setting);
 		list_del(&(i2c_list->list));
 		kfree(i2c_list);
 	}
@@ -350,7 +355,7 @@ int cam_sensor_i2c_command_parser(
 				return -EINVAL;
 			}
 			cmm_hdr = (struct common_header *)cmd_buf;
-			generic_op_code = cmm_hdr->third_byte;
+			generic_op_code = cmm_hdr->fifth_byte;
 			switch (cmm_hdr->cmd_type) {
 			case CAMERA_SENSOR_CMD_TYPE_I2C_RNDM_WR: {
 				uint16_t cmd_length_in_bytes   = 0;
@@ -752,6 +757,45 @@ int32_t msm_camera_fill_vreg_params(
 			if (j == num_vreg)
 				power_setting[i].seq_val = INVALID_VREG;
 			break;
+		case SENSOR_CUSTOM_REG3:
+		case SENSOR_CUSTOM_REG4:
+		case SENSOR_CUSTOM_REG5:
+		case SENSOR_CUSTOM_REG6:
+		case SENSOR_CUSTOM_REG7:
+		case SENSOR_CUSTOM_REG8:
+		case SENSOR_CUSTOM_REG9:
+		case SENSOR_CUSTOM_REG10: {
+			static const char * const custom_vreg_names[] = {
+				"cam_v_custom3", "cam_v_custom4",
+				"cam_v_custom5", "cam_v_custom6",
+				"cam_v_custom7", "cam_v_custom8",
+				"cam_v_custom9", "cam_v_custom10",
+			};
+			const char *vreg_name =
+				custom_vreg_names[power_setting[i].seq_type -
+						  SENSOR_CUSTOM_REG3];
+
+			for (j = 0; j < num_vreg; j++) {
+				if (!strcmp(soc_info->rgltr_name[j],
+					    vreg_name)) {
+					CAM_DBG(CAM_SENSOR, "i:%d j:%d %s",
+						i, j, vreg_name);
+					power_setting[i].seq_val = j;
+					if (VALIDATE_VOLTAGE(
+						soc_info->rgltr_min_volt[j],
+						soc_info->rgltr_max_volt[j],
+						power_setting[i].config_val)) {
+						soc_info->rgltr_min_volt[j] =
+						soc_info->rgltr_max_volt[j] =
+						power_setting[i].config_val;
+					}
+					break;
+				}
+			}
+			if (j == num_vreg)
+				power_setting[i].seq_val = INVALID_VREG;
+			break;
+		}
 		default:
 			break;
 		}
@@ -1665,6 +1709,14 @@ int cam_sensor_core_power_up(struct cam_sensor_power_ctrl_t *ctrl,
 		case SENSOR_VAF_PWDM:
 		case SENSOR_CUSTOM_REG1:
 		case SENSOR_CUSTOM_REG2:
+		case SENSOR_CUSTOM_REG3:
+		case SENSOR_CUSTOM_REG4:
+		case SENSOR_CUSTOM_REG5:
+		case SENSOR_CUSTOM_REG6:
+		case SENSOR_CUSTOM_REG7:
+		case SENSOR_CUSTOM_REG8:
+		case SENSOR_CUSTOM_REG9:
+		case SENSOR_CUSTOM_REG10:
 			if (power_setting->seq_val == INVALID_VREG)
 				break;
 
@@ -1781,6 +1833,14 @@ power_up_failed:
 		case SENSOR_VAF_PWDM:
 		case SENSOR_CUSTOM_REG1:
 		case SENSOR_CUSTOM_REG2:
+		case SENSOR_CUSTOM_REG3:
+		case SENSOR_CUSTOM_REG4:
+		case SENSOR_CUSTOM_REG5:
+		case SENSOR_CUSTOM_REG6:
+		case SENSOR_CUSTOM_REG7:
+		case SENSOR_CUSTOM_REG8:
+		case SENSOR_CUSTOM_REG9:
+		case SENSOR_CUSTOM_REG10:
 			if (power_setting->seq_val < num_vreg) {
 				CAM_DBG(CAM_SENSOR, "Disable Regulator");
 				vreg_idx = power_setting->seq_val;
@@ -1873,8 +1933,9 @@ msm_camera_get_power_settings(struct cam_sensor_power_ctrl_t *ctrl,
 	return ps;
 }
 
-int cam_sensor_util_power_down(struct cam_sensor_power_ctrl_t *ctrl,
-		struct cam_hw_soc_info *soc_info)
+int msm_camera_power_down(struct cam_sensor_power_ctrl_t *ctrl,
+		struct cam_hw_soc_info *soc_info,
+		int retention)
 {
 	int index = 0, ret = 0, num_vreg = 0, i;
 	struct cam_sensor_power_setting *pd = NULL;
@@ -1948,8 +2009,29 @@ int cam_sensor_util_power_down(struct cam_sensor_power_ctrl_t *ctrl,
 		case SENSOR_VAF_PWDM:
 		case SENSOR_CUSTOM_REG1:
 		case SENSOR_CUSTOM_REG2:
+		case SENSOR_CUSTOM_REG3:
+		case SENSOR_CUSTOM_REG4:
+		case SENSOR_CUSTOM_REG5:
+		case SENSOR_CUSTOM_REG6:
+		case SENSOR_CUSTOM_REG7:
+		case SENSOR_CUSTOM_REG8:
+		case SENSOR_CUSTOM_REG9:
+		case SENSOR_CUSTOM_REG10:
 			if (pd->seq_val == INVALID_VREG)
 				break;
+
+#if defined(CONFIG_SENSOR_RETENTION)
+			if (pd->seq_type == SENSOR_CUSTOM_REG10 &&
+				retention == 1) {
+				CAM_DBG(CAM_SENSOR, "[RET_DBG] sensor_retention_mode: %d",
+					sensor_retention_mode);
+				if (sensor_retention_mode == RETENTION_READY_TO_ON) {
+					CAM_INFO(CAM_SENSOR, "[RET_DBG] Skip sensor retention pin low. Retention mode ON");
+					sensor_retention_mode = RETENTION_ON;
+					continue;
+				}
+			}
+#endif
 
 			ps = msm_camera_get_power_settings(
 				ctrl, pd->seq_type,
@@ -2033,5 +2115,11 @@ int cam_sensor_util_power_down(struct cam_sensor_power_ctrl_t *ctrl,
 	cam_sensor_util_request_gpio_table(soc_info, 0);
 
 	return 0;
+}
+
+int cam_sensor_util_power_down(struct cam_sensor_power_ctrl_t *ctrl,
+		struct cam_hw_soc_info *soc_info)
+{
+	return msm_camera_power_down(ctrl, soc_info, 0);
 }
 
