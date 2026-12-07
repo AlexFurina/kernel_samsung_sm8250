@@ -521,12 +521,6 @@ int msm_vidc_qbuf(void *instance, struct v4l2_buffer *b)
 		return -EINVAL;
 	}
 
-	if (!IS_ALIGNED(b->m.planes[0].length, SZ_4K)) {
-		dprintk(VIDC_ERR, "qbuf: %x: buffer size not 4K aligned - %u\n",
-			hash32_ptr(inst->session), b->m.planes[0].length);
-		return -EINVAL;
-	}
-
 	q = msm_comm_get_vb2q(inst, b->type);
 	if (!q) {
 		dprintk(VIDC_ERR,
@@ -535,10 +529,11 @@ int msm_vidc_qbuf(void *instance, struct v4l2_buffer *b)
 	}
 	mutex_lock(&q->lock);
 
-	if ((inst->out_flush && b->type == V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE) || inst->in_flush) {
+	if ((inst->out_flush && b->type == V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE) || inst->in_flush) {
 		dprintk(VIDC_ERR,
 			"%s: %x: in flush, discarding qbuf, type %u, index %u\n",
 			__func__, hash32_ptr(inst->session), b->type, b->index);
+		mutex_unlock(&q->lock);
 		return -EINVAL;
 	}
 
@@ -567,8 +562,17 @@ int msm_vidc_qbuf(void *instance, struct v4l2_buffer *b)
 	msm_comm_store_tags(inst, &tag_data);
 
 	rc = vb2_qbuf(&q->vb2_bufq, b);
-	if (rc)
-		dprintk(VIDC_ERR, "Failed to qbuf, %d\n", rc);
+	if (rc) {
+		struct vb2_buffer *vb = (b->index < q->vb2_bufq.num_buffers) ?
+			q->vb2_bufq.bufs[b->index] : NULL;
+		dprintk(VIDC_ERR,
+			"Failed to qbuf, %d (type=%u idx=%u fd=%d len=%u min_len=%u used=%u off=%u)\n",
+			rc, b->type, b->index, b->m.planes[0].m.fd,
+			b->m.planes[0].length,
+			vb ? vb->planes[0].min_length : 0,
+			b->m.planes[0].bytesused,
+			b->m.planes[0].data_offset);
+	}
 
 	mutex_unlock(&q->lock);
 	return rc;
