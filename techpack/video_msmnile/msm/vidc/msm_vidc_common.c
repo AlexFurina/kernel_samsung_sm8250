@@ -1758,7 +1758,8 @@ static void handle_event_change(enum hal_command_response cmd, void *data)
 			event_notify->crop_data.width);
 
 	mutex_lock(&inst->lock);
-	inst->in_reconfig = true;
+	if (event == V4L2_EVENT_SEQ_CHANGED_INSUFFICIENT)
+		inst->in_reconfig = true;
 	inst->reconfig_height = event_notify->height;
 	inst->reconfig_width = event_notify->width;
 	inst->bit_depth = event_notify->bit_depth;
@@ -1811,6 +1812,21 @@ static void handle_event_change(enum hal_command_response cmd, void *data)
 				"event_notify->height = %d event_notify->width = %d\n",
 				event_notify->height,
 				event_notify->width);
+		mutex_lock(&inst->lock);
+		inst->prop.height[CAPTURE_PORT] = event_notify->height;
+		inst->prop.width[CAPTURE_PORT] = event_notify->width;
+		inst->prop.height[OUTPUT_PORT] = event_notify->height;
+		inst->prop.width[OUTPUT_PORT] = event_notify->width;
+		mutex_unlock(&inst->lock);
+		dprintk(VIDC_DBG, "send session_continue after sufficient event\n");
+		rc = call_hfi_op(hdev, session_continue,
+				(void *)inst->session);
+		if (rc) {
+			dprintk(VIDC_ERR,
+				"%s - failed to send session_continue\n",
+				__func__);
+			goto err_bad_event;
+		}
 	}
 
 	rc = msm_vidc_check_session_supported(inst);
@@ -4168,6 +4184,39 @@ int msm_vidc_comm_cmd(void *instance, union msm_v4l2_cmd *cmd)
 		rc = msm_comm_session_continue(inst);
 		break;
 	}
+	case V4L2_DEC_QCOM_CMD_RECONFIG_HINT:
+	{
+		u32 *ptr = NULL;
+		struct hal_buffer_requirements *output_buf;
+
+		rc = msm_comm_try_get_bufreqs(inst);
+		if (rc) {
+			dprintk(VIDC_ERR,
+				"Getting buffer requirements failed: %d\n",
+				rc);
+			break;
+		}
+
+		output_buf = get_buff_req_buffer(inst,
+				msm_comm_get_hal_output_buffer(inst));
+		if (output_buf) {
+			if (dec) {
+				ptr = (u32 *)dec->raw.data;
+				ptr[0] = output_buf->buffer_size;
+				ptr[1] = output_buf->buffer_count_actual;
+				dprintk(VIDC_DBG,
+					"Reconfig hint, size is %u, count is %u\n",
+					ptr[0], ptr[1]);
+			} else {
+				dprintk(VIDC_ERR, "Null decoder\n");
+			}
+		} else {
+			dprintk(VIDC_DBG,
+				"This output buffer not required, buffer_type: %x\n",
+				HAL_BUFFER_OUTPUT);
+		}
+		break;
+	}
 	/* This case also for V4L2_ENC_CMD_STOP */
 	case V4L2_DEC_CMD_STOP:
 	{
@@ -6207,14 +6256,32 @@ sess_continue_fail:
 	return rc;
 }
 
+static u32 get_frame_size_nv12_nv21(u32 color_fmt, u32 height, u32 width)
+{
+	u32 y_stride, uv_stride, y_sclines, uv_sclines;
+	u32 y_plane, uv_plane;
+
+	if (!width || !height)
+		return 0;
+
+	y_stride = VENUS_Y_STRIDE(color_fmt, width);
+	uv_stride = VENUS_UV_STRIDE(color_fmt, width);
+	y_sclines = VENUS_Y_SCANLINES(color_fmt, height);
+	uv_sclines = VENUS_UV_SCANLINES(color_fmt, height);
+	y_plane = y_stride * y_sclines;
+	uv_plane = uv_stride * uv_sclines + 4096;
+
+	return MSM_MEDIA_ALIGN(y_plane + uv_plane, 4096);
+}
+
 u32 get_frame_size_nv12(int plane, u32 height, u32 width)
 {
-	return VENUS_BUFFER_SIZE(COLOR_FMT_NV12, width, height);
+	return get_frame_size_nv12_nv21(COLOR_FMT_NV12, height, width);
 }
 
 u32 get_frame_size_nv12_ubwc(int plane, u32 height, u32 width)
 {
-	return VENUS_BUFFER_SIZE(COLOR_FMT_NV12_UBWC, width, height);
+	return VENUS_BUFFER_SIZE_USED(COLOR_FMT_NV12_UBWC, width, height, 0);
 }
 
 u32 get_frame_size_rgba(int plane, u32 height, u32 width)
@@ -6224,7 +6291,7 @@ u32 get_frame_size_rgba(int plane, u32 height, u32 width)
 
 u32 get_frame_size_nv21(int plane, u32 height, u32 width)
 {
-	return VENUS_BUFFER_SIZE(COLOR_FMT_NV21, width, height);
+	return get_frame_size_nv12_nv21(COLOR_FMT_NV21, height, width);
 }
 
 u32 get_frame_size_tp10_ubwc(int plane, u32 height, u32 width)

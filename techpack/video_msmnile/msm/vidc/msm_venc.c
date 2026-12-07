@@ -372,6 +372,26 @@ static struct msm_vidc_ctrl msm_venc_ctrls[] = {
 		.qmenu = mpeg_video_rate_control,
 	},
 	{
+		.id = V4L2_CID_MPEG_VIDC_VIDEO_RATE_CONTROL,
+		.name = "Legacy Video Framerate and Bitrate Control",
+		.type = V4L2_CTRL_TYPE_MENU,
+		.minimum = V4L2_CID_MPEG_VIDC_VIDEO_RATE_CONTROL_OFF,
+		.maximum = V4L2_CID_MPEG_VIDC_VIDEO_RATE_CONTROL_CQ,
+		.default_value = V4L2_CID_MPEG_VIDC_VIDEO_RATE_CONTROL_OFF,
+		.step = 0,
+		.menu_skip_mask = ~(
+		(1 << V4L2_CID_MPEG_VIDC_VIDEO_RATE_CONTROL_OFF) |
+		(1 << V4L2_CID_MPEG_VIDC_VIDEO_RATE_CONTROL_VBR_VFR) |
+		(1 << V4L2_CID_MPEG_VIDC_VIDEO_RATE_CONTROL_VBR_CFR) |
+		(1 << V4L2_CID_MPEG_VIDC_VIDEO_RATE_CONTROL_CBR_VFR) |
+		(1 << V4L2_CID_MPEG_VIDC_VIDEO_RATE_CONTROL_CBR_CFR) |
+		(1 << V4L2_CID_MPEG_VIDC_VIDEO_RATE_CONTROL_MBR_CFR) |
+		(1 << V4L2_CID_MPEG_VIDC_VIDEO_RATE_CONTROL_MBR_VFR) |
+		(1 << V4L2_CID_MPEG_VIDC_VIDEO_RATE_CONTROL_CQ)
+		),
+		.qmenu = mpeg_video_rate_control,
+	},
+	{
 		.id = V4L2_CID_MPEG_VIDC_VIDEO_FRAME_QUALITY,
 		.name = "Frame quality",
 		.type = V4L2_CTRL_TYPE_INTEGER,
@@ -426,6 +446,20 @@ static struct msm_vidc_ctrl msm_venc_ctrls[] = {
 		(1 << V4L2_MPEG_VIDEO_H264_ENTROPY_MODE_CAVLC) |
 		(1 << V4L2_MPEG_VIDEO_H264_ENTROPY_MODE_CABAC)
 		),
+	},
+	{
+		.id = V4L2_CID_MPEG_VIDC_VIDEO_H264_CABAC_MODEL,
+		.name = "CABAC Model",
+		.type = V4L2_CTRL_TYPE_MENU,
+		.minimum = V4L2_CID_MPEG_VIDC_VIDEO_H264_CABAC_MODEL_0,
+		.maximum = V4L2_CID_MPEG_VIDC_VIDEO_H264_CABAC_MODEL_2,
+		.default_value = V4L2_CID_MPEG_VIDC_VIDEO_H264_CABAC_MODEL_0,
+		.menu_skip_mask = ~(
+		(1 << V4L2_CID_MPEG_VIDC_VIDEO_H264_CABAC_MODEL_0) |
+		(1 << V4L2_CID_MPEG_VIDC_VIDEO_H264_CABAC_MODEL_1) |
+		(1 << V4L2_CID_MPEG_VIDC_VIDEO_H264_CABAC_MODEL_2)
+		),
+		.qmenu = h264_video_entropy_cabac_model,
 	},
 	{
 		.id = V4L2_CID_MPEG_VIDEO_H264_PROFILE,
@@ -1521,6 +1555,36 @@ int msm_venc_s_ctrl(struct msm_vidc_inst *inst, struct v4l2_ctrl *ctrl)
 
 		break;
 	}
+	case V4L2_CID_MPEG_VIDC_VIDEO_RATE_CONTROL:
+	{
+		static const u32 rc_map[] = {
+			[V4L2_CID_MPEG_VIDC_VIDEO_RATE_CONTROL_OFF] =
+				HAL_RATE_CONTROL_OFF,
+			[V4L2_CID_MPEG_VIDC_VIDEO_RATE_CONTROL_VBR_VFR] =
+				HAL_RATE_CONTROL_VBR,
+			[V4L2_CID_MPEG_VIDC_VIDEO_RATE_CONTROL_VBR_CFR] =
+				HAL_RATE_CONTROL_VBR,
+			[V4L2_CID_MPEG_VIDC_VIDEO_RATE_CONTROL_CBR_VFR] =
+				HAL_RATE_CONTROL_CBR_VFR,
+			[V4L2_CID_MPEG_VIDC_VIDEO_RATE_CONTROL_CBR_CFR] =
+				HAL_RATE_CONTROL_CBR,
+			[V4L2_CID_MPEG_VIDC_VIDEO_RATE_CONTROL_MBR_CFR] =
+				HAL_RATE_CONTROL_MBR,
+			[V4L2_CID_MPEG_VIDC_VIDEO_RATE_CONTROL_MBR_VFR] =
+				HAL_RATE_CONTROL_MBR_VFR,
+			[V4L2_CID_MPEG_VIDC_VIDEO_RATE_CONTROL_CQ] =
+				HAL_RATE_CONTROL_CQ,
+		};
+
+		if (ctrl->val < 0 || ctrl->val >= ARRAY_SIZE(rc_map)) {
+			rc = -EINVAL;
+			break;
+		}
+		property_id = HAL_PARAM_VENC_RATE_CONTROL;
+		property_val = rc_map[ctrl->val];
+		pdata = &property_val;
+		break;
+	}
 	case V4L2_CID_MPEG_VIDC_VIDEO_FRAME_QUALITY:
 	{
 		if (ctrl->val < MIN_FRAME_QUALITY ||
@@ -1581,6 +1645,13 @@ int msm_venc_s_ctrl(struct msm_vidc_inst *inst, struct v4l2_ctrl *ctrl)
 		property_id = HAL_PARAM_VENC_H264_ENTROPY_CONTROL;
 		h264_entropy = msm_comm_v4l2_to_hal(
 			V4L2_CID_MPEG_VIDEO_H264_ENTROPY_MODE, ctrl->val);
+		pdata = &h264_entropy;
+		break;
+	case V4L2_CID_MPEG_VIDC_VIDEO_H264_CABAC_MODEL:
+		temp_ctrl = TRY_GET_CTRL(V4L2_CID_MPEG_VIDEO_H264_ENTROPY_MODE);
+		property_id = HAL_PARAM_VENC_H264_ENTROPY_CONTROL;
+		h264_entropy = msm_comm_v4l2_to_hal(
+			V4L2_CID_MPEG_VIDEO_H264_ENTROPY_MODE, temp_ctrl->val);
 		pdata = &h264_entropy;
 		break;
 	case V4L2_CID_MPEG_VIDEO_H264_PROFILE:
