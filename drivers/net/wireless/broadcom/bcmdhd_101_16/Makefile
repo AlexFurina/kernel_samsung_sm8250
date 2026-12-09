@@ -428,6 +428,7 @@ DHDCFLAGS += -DWL_SCHED_SCAN
 
 # Enable the Linux Firmware API for Andorid R OS
 DHDCFLAGS += -DDHD_LINUX_STD_FW_API
+DHDCFLAGS += -DDHD_SUPPORT_VFS_CALL
 DHDCFLAGS += -DDHD_FW_NAME="\"bcmdhd_sta.bin\""
 DHDCFLAGS += -DDHD_NVRAM_NAME="\"nvram.txt\""
 DHDCFLAGS += -DDHD_CLM_NAME="\"bcmdhd_clm.blob\""
