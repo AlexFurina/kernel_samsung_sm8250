@@ -86,6 +86,19 @@ fw-external-$(CONFIG_SENSORS_VL53L5) += range_sensor/vl53l5_c2.bin \
 					range_sensor/generic_xtalk_shape_c2_02.bin
 endif
 
+fw-shipped-$(CONFIG_TOUCHSCREEN_SEC_TS) += tsp_sec/y761_star1.fw
+fw-shipped-$(CONFIG_TOUCHSCREEN_SEC_TS) += tsp_sec/y761_star2.fw
+fw-shipped-$(CONFIG_TOUCHSCREEN_SEC_TS_Y771) += tsp_sec/y771_crown.fw tsp_sec/y771_crown_v2.fw tsp_sec/y771_crown_v1.fw
+
+fw-shipped-$(CONFIG_EPEN_WACOM_W9018) += epen/w9018_crown.fw
+ifdef CONFIG_SEC_FACTORY
+fw-shipped-$(CONFIG_EPEN_WACOM_W9018) += epen/w9018_crown_garage.fw epen/w9018_crown_unit.fw
+endif
+
+ifdef CONFIG_WIRELESS_FIRMWARE_65
+fw-shipped-$(CONFIG_WIRELESS_FIRMWARE_UPDATE) += mfc/mfc_fw65_flash.bin
+endif
+
 # FIVE
 ifeq ($(CONFIG_FIVE_TEE_DRIVER),y)
 include $(srctree)/firmware/five/Makefile
