@@ -76,15 +76,9 @@
 			};
 		};
 	};
-};
 
-&qupv3_se5_spi {
-	status = "ok";
-
-	etspi-spi@0 {
+	etspi-spi {
 		compatible = "etspi,et5xx";
-		reg = <0>;
-		spi-max-frequency = <16000000>;
 		etspi-sleepPin = <&expander_gpios 20 0>;
 		etspi-drdyPin = <&tlmm 26 0x01>;
 		etspi-ldoPin = <&expander_gpios 18 0>;
@@ -97,4 +91,8 @@
 		pinctrl-1 = <&etspi_drdypin_suspend>;
 		pinctrl-2 = <&etspi_drdypin_active>;
 	};
+};
+
+&qupv3_se5_spi {
+	status = "ok";
 };
