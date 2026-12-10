@@ -10,7 +10,6 @@
 
 #ifdef CONFIG_DDAR
 #include <sdp/dd.h>
-#endif
 
 #define FSCRYPT_KNOX_FLG_DDAR_SHIFT					8
 #define FSCRYPT_KNOX_FLG_DDAR_MASK					0x0000FF00
@@ -18,6 +17,7 @@
 #define FSCRYPT_KNOX_FLG_DDAR_USER_SPACE_CRYPTO		(DD_POLICY_USER_SPACE_CRYPTO << FSCRYPT_KNOX_FLG_DDAR_SHIFT)
 #define FSCRYPT_KNOX_FLG_DDAR_KERNEL_CRYPTO			(DD_POLICY_KERNEL_CRYPTO << FSCRYPT_KNOX_FLG_DDAR_SHIFT)
 #define FSCRYPT_KNOX_FLG_DDAR_GID_RESTRICTION		(DD_POLICY_GID_RESTRICTION << FSCRYPT_KNOX_FLG_DDAR_SHIFT)
+#endif
 
 #define FSCRYPT_KNOX_FLG_SDP_MASK					0xFFFF0000
 #define FSCRYPT_KNOX_FLG_SDP_ENABLED             	0x00100000
@@ -33,6 +33,9 @@
 #define FSCRYPT_KNOX_FLG_SDP_IS_DIRECTORY           0x40000000
 #define FSCRYPT_KNOX_FLG_SDP_IS_PROTECTED           0x80000000
 
+union fscrypt_context;
+
+#ifdef CONFIG_DDAR
 static inline int fscrypt_dd_flg_enabled(int flags) {
 	return (flags & FSCRYPT_KNOX_FLG_DDAR_ENABLED) ? 1:0;
 }
@@ -48,8 +51,6 @@ static inline int fscrypt_dd_flg_kernel_crypto(int flags) {
 static inline int fscrypt_dd_flg_gid_restricted(int flags, int gid) {
 	return (flags & FSCRYPT_KNOX_FLG_DDAR_GID_RESTRICTION) ? 1:0;
 }
-
-union fscrypt_context;
 
 int dd_test_and_inherit_context(
 		union fscrypt_context *ctx,
@@ -67,5 +68,6 @@ long fscrypt_dd_get_count(void);
 void fscrypt_dd_inc_count(void);
 void fscrypt_dd_dec_count(void);
 int fscrypt_dd_is_locked(void);
+#endif
 
 #endif /* FS_CRYPTO_FSCRYPT_KNOX_PRIVATE_H_ */
