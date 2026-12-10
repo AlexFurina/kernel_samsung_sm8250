@@ -61,7 +61,8 @@
 
 		qcom,mdss-dsi-bl-min-level = <1>;
 		qcom,mdss-dsi-bl-max-level = <36500>;
-		qcom,mdss-brightness-max-level = <36500>;
+		qcom,mdss-brightness-max-level = <365>;
+		qcom,mdss-brightness-default-level = <255>;
 		qcom,mdss-dsi-interleave-mode = <0>;
 		qcom,mdss-dsi-panel-type = "dsi_cmd_mode";
 		qcom,dsi-ctrl-num = <0>;
