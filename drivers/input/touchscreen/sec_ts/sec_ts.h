@@ -342,6 +342,8 @@
 /* SEC_TS_GESTURE_ID*/
 #define SEC_TS_EVENT_PRESSURE_TOUCHED		0x00
 #define SEC_TS_EVENT_PRESSURE_RELEASED		0x01
+#define SEC_TS_GESTURE_ID_AOD			0x00
+#define SEC_TS_GESTURE_ID_DOUBLETAP_TO_WAKEUP	0x01
 
 /* SEC_TS_INFO : Info acknowledge event */
 #define SEC_TS_ACK_BOOT_COMPLETE	0x00
@@ -504,10 +506,12 @@ typedef enum {
 #define SEC_TS_MODE_SPONGE_SPAY			(1 << 1)
 #define SEC_TS_MODE_SPONGE_AOD			(1 << 2)
 #define SEC_TS_MODE_SPONGE_SINGLE_TAP		(1 << 3)
+#define SEC_TS_MODE_SPONGE_DOUBLETAP_TO_WAKEUP	(1 << 5)
 #define SEC_TS_MODE_SPONGE_FORCE_KEY	(1 << 6)
 
 #define SEC_TS_MODE_LOWPOWER_FLAG			(SEC_TS_MODE_SPONGE_SPAY | SEC_TS_MODE_SPONGE_AOD \
-							| SEC_TS_MODE_SPONGE_SINGLE_TAP | SEC_TS_MODE_SPONGE_FORCE_KEY)
+							| SEC_TS_MODE_SPONGE_SINGLE_TAP | SEC_TS_MODE_SPONGE_DOUBLETAP_TO_WAKEUP \
+							| SEC_TS_MODE_SPONGE_FORCE_KEY)
 
 enum sec_ts_cover_id {
 	SEC_TS_FLIP_WALLET = 0,
@@ -682,6 +686,9 @@ struct sec_ts_data {
 	long time_longest;
 
 	u8 lowpower_mode;
+	ktime_t aot_last_tap;
+	int aot_last_x;
+	int aot_last_y;
 	s8 pressure_caller_id;
 	u8 external_noise_mode;
 	u8 brush_mode;
@@ -881,6 +888,7 @@ struct sec_ts_plat_data {
 	bool support_mt_pressure;
 	bool support_dex;
 	bool support_sidegesture;
+	bool enable_settings_aot;
 	int item_version;
 };
 
