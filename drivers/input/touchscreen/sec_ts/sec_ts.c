@@ -776,6 +776,8 @@ void sec_ts_reinit(struct sec_ts_data *ts)
 	/* Power mode */
 	if (ts->power_status == SEC_TS_STATE_LPM) {
 		w_data[0] = (ts->lowpower_mode & SEC_TS_MODE_LOWPOWER_FLAG) >> 1;
+		if (ts->lowpower_mode & SEC_TS_MODE_SPONGE_DOUBLETAP_TO_WAKEUP)
+			w_data[0] |= (SEC_TS_MODE_SPONGE_SINGLE_TAP >> 1);
 		ret = sec_ts_i2c_write(ts, SEC_TS_CMD_WAKEUP_GESTURE_MODE, (u8 *)&w_data[0], 1);
 		if (ret < 0)
 			input_err(true, &ts->client->dev, "%s: Failed to send command(0x%x)",
@@ -1334,20 +1336,27 @@ static void sec_ts_read_event(struct sec_ts_data *ts)
 				ts->all_spay_count++;
 				break;
 			case SEC_TS_GESTURE_CODE_DOUBLE_TAP:
-				ts->scrub_id = SPONGE_EVENT_TYPE_AOD_DOUBLETAB;
-				ts->scrub_x = (p_gesture_status->gesture_data_1 << 4)
-							| (p_gesture_status->gesture_data_3 >> 4);
-				ts->scrub_y = (p_gesture_status->gesture_data_2 << 4)
-							| (p_gesture_status->gesture_data_3 & 0x0F);
+				if (p_gesture_status->gesture_id == SEC_TS_GESTURE_ID_AOD) {
+					ts->scrub_id = SPONGE_EVENT_TYPE_AOD_DOUBLETAB;
+					ts->scrub_x = (p_gesture_status->gesture_data_1 << 4)
+								| (p_gesture_status->gesture_data_3 >> 4);
+					ts->scrub_y = (p_gesture_status->gesture_data_2 << 4)
+								| (p_gesture_status->gesture_data_3 & 0x0F);
 
 #ifdef CONFIG_SAMSUNG_PRODUCT_SHIP
-				input_info(true, &ts->client->dev, "%s: AOD: %d\n", __func__, ts->scrub_id);
+					input_info(true, &ts->client->dev, "%s: AOD: %d\n", __func__, ts->scrub_id);
 #else
-				input_info(true, &ts->client->dev, "%s: AOD: %d, %d, %d\n",
-						__func__, ts->scrub_id, ts->scrub_x, ts->scrub_y);
+					input_info(true, &ts->client->dev, "%s: AOD: %d, %d, %d\n",
+							__func__, ts->scrub_id, ts->scrub_x, ts->scrub_y);
 #endif
-				input_report_key(ts->input_dev, KEY_BLACK_UI_GESTURE, 1);
-				ts->all_aod_tap_count++;
+					input_report_key(ts->input_dev, KEY_BLACK_UI_GESTURE, 1);
+					ts->all_aod_tap_count++;
+				} else if (p_gesture_status->gesture_id == SEC_TS_GESTURE_ID_DOUBLETAP_TO_WAKEUP) {
+					input_info(true, &ts->client->dev, "%s: AOT\n", __func__);
+					input_report_key(ts->input_dev, KEY_WAKEUP, 1);
+					input_sync(ts->input_dev);
+					input_report_key(ts->input_dev, KEY_WAKEUP, 0);
+				}
 				break;
 			case SEC_TS_GESTURE_CODE_SINGLE_TAP:
 				ts->scrub_id = SPONGE_EVENT_TYPE_SINGLE_TAP;
@@ -1361,7 +1370,27 @@ static void sec_ts_read_event(struct sec_ts_data *ts)
 				input_info(true, &ts->client->dev, "%s: SINGLE TAP: %d, %d, %d\n",
 						__func__, ts->scrub_id, ts->scrub_x, ts->scrub_y);
 #endif
-				input_report_key(ts->input_dev, KEY_BLACK_UI_GESTURE, 1);
+				if (ts->lowpower_mode & SEC_TS_MODE_SPONGE_SINGLE_TAP)
+					input_report_key(ts->input_dev, KEY_BLACK_UI_GESTURE, 1);
+
+				if (ts->lowpower_mode & SEC_TS_MODE_SPONGE_DOUBLETAP_TO_WAKEUP) {
+					ktime_t now = ktime_get_boottime();
+
+					if (ts->aot_last_tap &&
+					    ktime_ms_delta(now, ts->aot_last_tap) <= 500 &&
+					    abs(ts->scrub_x - ts->aot_last_x) < 400 &&
+					    abs(ts->scrub_y - ts->aot_last_y) < 400) {
+						ts->aot_last_tap = 0;
+						input_info(true, &ts->client->dev, "%s: AOT\n", __func__);
+						input_report_key(ts->input_dev, KEY_WAKEUP, 1);
+						input_sync(ts->input_dev);
+						input_report_key(ts->input_dev, KEY_WAKEUP, 0);
+					} else {
+						ts->aot_last_tap = now;
+						ts->aot_last_x = ts->scrub_x;
+						ts->aot_last_y = ts->scrub_y;
+					}
+				}
 				break;
 			case SEC_TS_GESTURE_CODE_FORCE:
 				if (ts->power_status == SEC_TS_STATE_POWER_ON) {
@@ -1854,6 +1883,7 @@ static int sec_ts_parse_dt(struct i2c_client *client)
 	pdata->regulator_boot_on = of_property_read_bool(np, "sec,regulator_boot_on");
 	pdata->support_sidegesture = of_property_read_bool(np, "sec,support_sidegesture");
 	pdata->support_dex = of_property_read_bool(np, "support_dex_mode");
+	pdata->enable_settings_aot = of_property_read_bool(np, "enable_settings_aot");
 
 	if (of_property_read_u32_array(np, "sec,area-size", px_zone, 3)){
 		input_info(true, &client->dev, "Failed to get zone's size\n");
@@ -1993,6 +2023,8 @@ int sec_ts_set_custom_library(struct sec_ts_data *ts)
 			__func__, ts->lowpower_mode);
 
 	data[2] = ts->lowpower_mode;
+	if (ts->lowpower_mode & SEC_TS_MODE_SPONGE_DOUBLETAP_TO_WAKEUP)
+		data[2] |= SEC_TS_MODE_SPONGE_SINGLE_TAP;
 
 	ret = sec_ts_i2c_write(ts, SEC_TS_CMD_SPONGE_WRITE_PARAM, &data[0], 3);
 	if (ret < 0)
@@ -2051,6 +2083,7 @@ static void sec_ts_set_input_prop(struct sec_ts_data *ts, struct input_dev *dev,
 	set_bit(BTN_TOOL_FINGER, dev->keybit);
 	set_bit(KEY_BLACK_UI_GESTURE, dev->keybit);
 	set_bit(KEY_INT_CANCEL, dev->keybit);
+	set_bit(KEY_WAKEUP, dev->keybit);
 #ifdef SEC_TS_SUPPORT_TOUCH_KEY
 	if (ts->plat_data->support_mskey) {
 		int i;
@@ -2761,6 +2794,8 @@ int sec_ts_set_lowpowermode(struct sec_ts_data *ts, u8 mode)
 		}
 
 		data = (ts->lowpower_mode & SEC_TS_MODE_LOWPOWER_FLAG) >> 1;
+		if (ts->lowpower_mode & SEC_TS_MODE_SPONGE_DOUBLETAP_TO_WAKEUP)
+			data |= (SEC_TS_MODE_SPONGE_SINGLE_TAP >> 1);
 		ret = sec_ts_i2c_write(ts, SEC_TS_CMD_WAKEUP_GESTURE_MODE, &data, 1);
 		if (ret < 0) {
 			input_err(true, &ts->client->dev, "%s: Failed to set\n", __func__);
