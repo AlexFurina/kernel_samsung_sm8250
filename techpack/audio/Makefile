@@ -43,12 +43,8 @@ include $(srctree)/techpack/audio/config/sdm660auto.conf
 export $(shell sed 's/=.*//' $(srctree)/techpack/audio/config/sdm660auto.conf)
 endif
 ifeq ($(CONFIG_ARCH_SDM845), y)
-ifeq ($(filter y,$(CONFIG_SEC_STARQLTE_PROJECT) $(CONFIG_SEC_STAR2QLTE_PROJECT)),y)
-include $(srctree)/techpack/audio/config/sdm845_starq.conf
-else ifeq ($(CONFIG_SEC_CROWNQLTE_PROJECT), y)
-include $(srctree)/techpack/audio/config/sdm845_crownq.conf
-else ifeq ($(CONFIG_SEC_LYKANLTE_PROJECT), y)
-include $(srctree)/techpack/audio/config/sdm845_lykan.conf
+ifeq ($(filter y,$(CONFIG_SEC_STARQLTE_PROJECT) $(CONFIG_SEC_STAR2QLTE_PROJECT) $(CONFIG_SEC_CROWNQLTE_PROJECT)),y)
+include $(srctree)/techpack/audio/config/sdm845_samsung.conf
 else
 include $(srctree)/techpack/audio/config/sdm845auto.conf
 endif
@@ -109,15 +105,9 @@ LINUXINCLUDE    += \
                 -include $(srctree)/techpack/audio/config/sdm660autoconf.h
 endif
 ifeq ($(CONFIG_ARCH_SDM845), y)
-ifeq ($(filter y,$(CONFIG_SEC_STARQLTE_PROJECT) $(CONFIG_SEC_STAR2QLTE_PROJECT)),y)
+ifeq ($(filter y,$(CONFIG_SEC_STARQLTE_PROJECT) $(CONFIG_SEC_STAR2QLTE_PROJECT) $(CONFIG_SEC_CROWNQLTE_PROJECT)),y)
 LINUXINCLUDE    += \
-                -include $(srctree)/techpack/audio/config/sdm845_starqconf.h
-else ifeq ($(CONFIG_SEC_CROWNQLTE_PROJECT), y)
-LINUXINCLUDE	+= \
-                -include $(srctree)/techpack/audio/config/sdm845_crownqconf.h
-else ifeq ($(CONFIG_SEC_LYKANLTE_PROJECT), y)
-LINUXINCLUDE	+= \
-                -include $(srctree)/techpack/audio/config/sdm845_lykanconf.h
+                -include $(srctree)/techpack/audio/config/sdm845_samsung.h
 else
 LINUXINCLUDE    += \
                 -include $(srctree)/techpack/audio/config/sdm845autoconf.h
