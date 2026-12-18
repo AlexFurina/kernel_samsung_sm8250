@@ -247,7 +247,6 @@
 		io-channels = <&pm8998_vadc 0x4d>;
 		io-channel-names = "ap_therm";
 		io-channel-ranges;
-		use_iio_processed;
 
 		adc_channel = <77>;
 		adc_array = <882 919 956 993 1030 1067 1093 1119 1145 1171
@@ -288,7 +287,6 @@
 		io-channels = <&pm8998_vadc 0x4f>;
 		io-channel-names = "pa_therm";
 		io-channel-ranges;
-		use_iio_processed;
 
 		adc_channel = <79>;
 		adc_array = <1056 1094 1132 1170 1208 1247 1282 1317 1352 1387
@@ -329,7 +327,6 @@
 		io-channels = <&pm8998_vadc 0x52>;
 		io-channel-names = "wf_therm";
 		io-channel-ranges;
-		use_iio_processed;
 
 		adc_channel = <82>;
 		adc_array = <1002 1039 1076 1112 1149 1186 1236 1286 1335 1385
