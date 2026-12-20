@@ -188,9 +188,9 @@
 		reg = <0x88e8000 0x3000>;
 		reg-names = "qmp_phy_base";
 
-		vdd-supply = <&pm8998_l1>;
+		vdd-supply = <&pm8998_l5>; /* ServiceTask#100911 */
 		core-supply = <&pm8998_l26>;
-		qcom,vdd-voltage-level = <0 880000 880000>;
+		qcom,vdd-voltage-level = <0 800000 800000>;
 		qcom,vbus-valid-override;
 		qcom,qmp-phy-init-seq =
 		/* <reg_offset, value, delay> */
@@ -312,6 +312,7 @@
 				 0x1c04 /* USB3_DP_PCS_POWER_DOWN_CONTROL */
 				 0x1c00 /* USB3_DP_PCS_SW_RESET */
 				 0x1c08 /* USB3_DP_PCS_START_CONTROL */
+				 0xffff /* USB3_PHY_PCS_MISC_TYPEC_CTRL */
 				 0x2a18 /* USB3_DP_DP_PHY_PD_CTL */
 				 0x0008 /* USB3_DP_COM_POWER_DOWN_CTRL */
 				 0x0004 /* USB3_DP_COM_SW_RESET */
@@ -490,9 +491,9 @@
 		reg-names = "qmp_phy_base",
 			    "vls_clamp_reg";
 
-		vdd-supply = <&pm8998_l1>;
+		vdd-supply = <&pm8998_l5>; /* ServiceTask#100911 */
 		core-supply = <&pm8998_l26>;
-		qcom,vdd-voltage-level = <0 880000 880000>;
+		qcom,vdd-voltage-level = <0 800000 800000>;
 		qcom,vbus-valid-override;
 		qcom,qmp-phy-init-seq =
 		/* <reg_offset, value, delay> */
