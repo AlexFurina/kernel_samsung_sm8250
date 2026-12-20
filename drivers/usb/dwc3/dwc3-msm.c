@@ -4639,16 +4639,17 @@ static int dwc3_otg_start_host(struct dwc3_msm *mdwc, int on)
 		dev_info(mdwc->dev, "%s: turn on host\n", __func__);
 
 		mdwc->hs_phy->flags |= PHY_HOST_MODE;
-		if (dwc->maximum_speed >= USB_SPEED_SUPER) {
+		if (dwc->maximum_speed >= USB_SPEED_SUPER)
 			mdwc->ss_phy->flags |= PHY_HOST_MODE;
-			usb_phy_notify_connect(mdwc->ss_phy,
-						USB_SPEED_SUPER);
-		}
 
-		usb_phy_notify_connect(mdwc->hs_phy, USB_SPEED_HIGH);
 		pm_runtime_get_sync(mdwc->dev);
 		dbg_event(0xFF, "StrtHost gync",
 			atomic_read(&mdwc->dev->power.usage_count));
+
+		if (dwc->maximum_speed >= USB_SPEED_SUPER)
+			usb_phy_notify_connect(mdwc->ss_phy, USB_SPEED_SUPER);
+
+		usb_phy_notify_connect(mdwc->hs_phy, USB_SPEED_HIGH);
 
 		/* disable host gen2 */
 		dwc3_msm_write_reg_field(mdwc->base, DWC31_LINK_LLUCTL(0), FORCE_GEN1_MASK, 1);
