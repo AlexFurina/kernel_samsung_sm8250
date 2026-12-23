@@ -62,6 +62,7 @@
 		pinctrl-1 = <&motor_pwm_suspend>;
 		samsung,vib_pwm = <&tlmm 57 0>;
 		samsung,vib_power = <&pm8998_gpios 18 0>;
+		samsung,vdd-supply = <&pm8998_l25>;
 		samsung,gp_clk = <0x00164000>;	// Address of GP1 clock
 		samsung,chip_model = <4>;	// using max77705 driver
 		samsung,support_multi_freq = <1>;
