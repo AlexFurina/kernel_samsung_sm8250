@@ -5023,16 +5023,19 @@ static void run_15khz_cm3_gap_read(void *device_data)
 	/* fix length: if all channel failed, can occur overflow */
 	char buff[SEC_CMD_STR_LEN] = { 0 };
 	int rc;
-	int size = ts->tx_count * ts->rx_count * 2;
+	int rx = ts->rx_count;
+	int tx = ts->tx_count;
+	int cells = rx * tx;
+	int size = cells * 2;
 	u8 *rBuff = NULL;
 	short *pFrame = NULL;
 	int ii, jj;
 	u8 data[32] = { 0 };
-	short cm3[ts->rx_count][ts->tx_count];
-	short gap_x[ts->rx_count][ts->tx_count];
-	short gap_y[ts->rx_count][ts->tx_count];
-	short gap_max[ts->rx_count][ts->tx_count];
-	short spec[ts->rx_count][ts->tx_count];
+	short *cm3 = NULL;
+	short *gap_x = NULL;
+	short *gap_y = NULL;
+	short *gap_max = NULL;
+	short *spec = NULL;
 
 	sec_cmd_set_default_result(sec);
 
@@ -5065,6 +5068,20 @@ static void run_15khz_cm3_gap_read(void *device_data)
 	}
 
 	memset(pFrame, 0x00, size);
+
+	cm3 = kcalloc(cells * 5, sizeof(short), GFP_KERNEL);
+	if (!cm3) {
+		snprintf(buff, sizeof(buff), "%s", "NG");
+		sec_cmd_set_cmd_result(sec, buff, strnlen(buff, sizeof(buff)));
+		sec->cmd_state = SEC_CMD_STATUS_FAIL;
+		kfree(rBuff);
+		vfree(pFrame);
+		return;
+	}
+	gap_x = cm3 + cells;
+	gap_y = gap_x + cells;
+	gap_max = gap_y + cells;
+	spec = gap_max + cells;
 
 	disable_irq(ts->client->irq);
 
@@ -5150,85 +5167,79 @@ static void run_15khz_cm3_gap_read(void *device_data)
 	for (ii = 0; ii < (ts->tx_count * ts->rx_count * 2); ii += 2)
 		pFrame[ii / 2] = rBuff[ii + 1] + (rBuff[ii] << 8);
 
-	memset(&cm3[0][0], 0x00, ts->tx_count * ts->rx_count * 2);
-	memset(&gap_x[0][0], 0x00, ts->tx_count * ts->rx_count * 2);
-	memset(&gap_y[0][0], 0x00, ts->tx_count * ts->rx_count * 2);
-	memset(&gap_max[0][0], 0x00, ts->tx_count * ts->rx_count * 2);
-
-	memset(&spec[0][0], 0x00, ts->tx_count * ts->rx_count * 2);
-	for (ii = 0; ii < ts->rx_count; ii++) {
-		for (jj = 0; jj < ts->tx_count; jj++) {
-			spec[ii][jj] = 11;
+	for (ii = 0; ii < rx; ii++) {
+		for (jj = 0; jj < tx; jj++) {
+			spec[ii * tx + jj] = 11;
 		}
 	}
-	spec[0][0] = 40;
-	spec[0][ts->tx_count - 1] = 40;
-	spec[0][ts->tx_count - 2] = 40;
-	spec[ts->rx_count - 1][0] = 40;
-	spec[ts->rx_count - 2][0] = 40;
-	spec[ts->rx_count - 1][ts->tx_count - 2] = 40;
-	spec[ts->rx_count - 2][ts->tx_count - 1] = 40;
+	spec[0] = 40;
+	spec[tx - 1] = 40;
+	spec[tx - 2] = 40;
+	spec[(rx - 1) * tx] = 40;
+	spec[(rx - 2) * tx] = 40;
+	spec[(rx - 1) * tx + tx - 2] = 40;
+	spec[(rx - 2) * tx + tx - 1] = 40;
 
-	for (ii = 0; ii < ts->rx_count; ii++) {
-		for (jj = 0; jj < ts->tx_count; jj++) {
-			cm3[ii][jj] = pFrame[jj * ts->rx_count + ii];
+	for (ii = 0; ii < rx; ii++) {
+		for (jj = 0; jj < tx; jj++) {
+			cm3[ii * tx + jj] = pFrame[jj * rx + ii];
 		}
 	}
 
 	pr_cont("\n sec_input: cm3\n");
-	for (ii = 0; ii < ts->rx_count; ii++) {
+	for (ii = 0; ii < rx; ii++) {
 		pr_cont("sec_input: ");
-		for (jj = 0; jj < ts->tx_count; jj++) {
-			pr_cont("%d ", cm3[ii][jj]);
+		for (jj = 0; jj < tx; jj++) {
+			pr_cont("%d ", cm3[ii * tx + jj]);
 		}
 		pr_cont("\n");
 	}
 	pr_cont("\n sec_input: ==============\n");
 
-	for (ii = 0; ii < ts->rx_count; ii++) {
-		for (jj = 0; jj < ts->tx_count - 1; jj++) {
-			if ((ii > 0 && ii < (ts->rx_count - 1)) && (jj == 0 || jj == (ts->tx_count - 2))) {
-				gap_x[ii][jj] = 0;
+	for (ii = 0; ii < rx; ii++) {
+		for (jj = 0; jj < tx - 1; jj++) {
+			if ((ii > 0 && ii < (rx - 1)) && (jj == 0 || jj == (tx - 2))) {
+				gap_x[ii * tx + jj] = 0;
 				continue;
 			}
 
-			if (cm3[ii][jj] > cm3[ii][jj + 1]) {
-				gap_x[ii][jj] = (cm3[ii][jj] - cm3[ii][jj + 1]) * 100 / cm3[ii][jj];
+			if (cm3[ii * tx + jj] > cm3[ii * tx + jj + 1]) {
+				gap_x[ii * tx + jj] = (cm3[ii * tx + jj] - cm3[ii * tx + jj + 1]) * 100 / cm3[ii * tx + jj];
 			} else {
-				gap_x[ii][jj] = (cm3[ii][jj + 1] - cm3[ii][jj]) * 100 / cm3[ii][jj + 1];
+				gap_x[ii * tx + jj] = (cm3[ii * tx + jj + 1] - cm3[ii * tx + jj]) * 100 / cm3[ii * tx + jj + 1];
 			}
 		}
 	}
 
-	for (ii = 0; ii < ts->rx_count - 1; ii++) {
-		for (jj = 0; jj < ts->tx_count; jj++) {
-			if ((jj > 0 && jj < (ts->tx_count - 1)) && (ii == 0 || ii == (ts->rx_count - 2))) {
-				gap_y[ii][jj] = 0;
+	for (ii = 0; ii < rx - 1; ii++) {
+		for (jj = 0; jj < tx; jj++) {
+			if ((jj > 0 && jj < (tx - 1)) && (ii == 0 || ii == (rx - 2))) {
+				gap_y[ii * tx + jj] = 0;
 				continue;
 			}
 
-			if (cm3[ii][jj] > cm3[ii + 1][jj]) {
-				gap_y[ii][jj] = (cm3[ii][jj] - cm3[ii + 1][jj]) * 100 / cm3[ii][jj];
+			if (cm3[ii * tx + jj] > cm3[(ii + 1) * tx + jj]) {
+				gap_y[ii * tx + jj] = (cm3[ii * tx + jj] - cm3[(ii + 1) * tx + jj]) * 100 / cm3[ii * tx + jj];
 			} else {
-				gap_y[ii][jj] = (cm3[ii + 1][jj] - cm3[ii][jj]) * 100 / cm3[ii + 1][jj];
+				gap_y[ii * tx + jj] = (cm3[(ii + 1) * tx + jj] - cm3[ii * tx + jj]) * 100 / cm3[(ii + 1) * tx + jj];
 			}
 		}
 	}
 
-	for (ii = 0; ii < ts->rx_count; ii++) {
-		for (jj = 0; jj < ts->tx_count; jj++) {
-			gap_max[ii][jj] = max(gap_x[ii][jj], gap_y[ii][jj]);
+	for (ii = 0; ii < rx; ii++) {
+		for (jj = 0; jj < tx; jj++) {
+			gap_max[ii * tx + jj] = max(gap_x[ii * tx + jj], gap_y[ii * tx + jj]);
 		}
 	}
 
 	pr_cont("\n sec_input: GAP MAX\n");
-	for (ii = 0; ii < ts->rx_count; ii++) {
+	for (ii = 0; ii < rx; ii++) {
 		pr_cont("sec_input: ");
-		for (jj = 0; jj < ts->tx_count; jj++) {
-			if (gap_max[ii][jj] < spec[ii][jj]) {
-				pr_cont("%d ", gap_max[ii][jj]);
+		for (jj = 0; jj < tx; jj++) {
+			if (gap_max[ii * tx + jj] < spec[ii * tx + jj]) {
+				pr_cont("%d ", gap_max[ii * tx + jj]);
 			} else {
-				pr_cont("%d(X) ", gap_max[ii][jj]);
+				pr_cont("%d(X) ", gap_max[ii * tx + jj]);
 				rc = 1;
 			}
 		}
@@ -5249,6 +5260,7 @@ static void run_15khz_cm3_gap_read(void *device_data)
 	}
 	input_info(true, &ts->client->dev, "%s: %s\n", __func__, buff);
 
+	kfree(cm3);
 	kfree(rBuff);
 	vfree(pFrame);
 	return;
@@ -5262,6 +5274,7 @@ cm_gap_i2c_err:
 	ts->sec_ts_i2c_write(ts, SEC_TS_CMD_SW_RESET, NULL, 0);
 	enable_irq(ts->client->irq);
 	sec_ts_reinit(ts);
+	kfree(cm3);
 	kfree(rBuff);
 	vfree(pFrame);
 	send_event_to_user(ts, sec->cmd_param[0], UEVENT_OPEN_SHORT_FAIL);
