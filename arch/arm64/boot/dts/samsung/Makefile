@@ -1,5 +1,9 @@
 # SPDX-License-Identifier: GPL-2.0
 
+dtb-$(CONFIG_MACH_STARQLTE_SINGLE) += starqlte/sdm845-sec-starqlte-r14.dtb
+
+dtb-$(CONFIG_MACH_STARQLTE_KDI) += starqlte/sdm845-sec-starqlte-jpn-r14.dtb
+
 dtb-$(CONFIG_MACH_STARQLTE_CHNZC) += starqlte/sdm845-sec-starqlte-chn-r14.dtb \
 	starqlte/sdm845-sec-starqlte-chn-r14_v2.1.dtb
 
