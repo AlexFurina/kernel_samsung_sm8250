@@ -216,27 +216,8 @@ obj-$(CONFIG_REDRIVER)	        += redriver/
 # Motor
 obj-y				+= motor/
 
-# FIVE TEE driver
-obj-$(CONFIG_FIVE_TEE_DRIVER)	+= security/samsung/five_tee_driver/
-obj-$(CONFIG_ICD)		+= security/samsung/icdrv/
-
-# uH
-obj-$(CONFIG_UH)        += uh/
-
-# streamline
-ifeq ($(CONFIG_GATOR), y)
-	obj-$(CONFIG_GATOR)				+= gator/
-endif
-obj-y				+= perf_mgr/
-
-#TZIC
-obj-$(CONFIG_TZIC)  += security/samsung/tzic/
-
 # GNSS
 obj-$(CONFIG_GPS_BCM4753)	+= gps/
-
-# SPU signature verify
-obj-$(CONFIG_SPU_VERIFY) += spu_verify/
 
 # optics
 obj-y += optics/
